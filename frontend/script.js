@@ -1,6 +1,7 @@
 // ============================
 // Configuration
 // ============================
+const test = "very secret test string";
 const API_BASE = "https://test.totalchaos.online";
 const POLL_INTERVAL_MS = 3000;
 
