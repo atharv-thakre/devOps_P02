@@ -1,9 +1,12 @@
-// ---- Configuration ----
-// Change this if your FastAPI server runs on a different host/port.
-const API_BASE = "test.totalchaos.online";
+// ============================
+// Configuration
+// ============================
+const API_BASE = "https://test.totalchaos.online";
 const POLL_INTERVAL_MS = 3000;
 
-// ---- Element refs ----
+// ============================
+// Element References
+// ============================
 const board = document.getElementById("board");
 const emptyState = document.getElementById("emptyState");
 const composer = document.getElementById("composer");
@@ -12,94 +15,135 @@ const sendBtn = document.getElementById("sendBtn");
 const statusDot = document.getElementById("statusDot");
 const statusLabel = document.getElementById("statusLabel");
 
-let lastRenderedCount = 0;
+let lastRenderedCount = -1;
 let pollTimer = null;
 
-// ---- Rendering ----
+// ============================
+// Rendering
+// ============================
 function renderMessages(messages) {
-  // Avoid re-rendering (and re-animating) if nothing changed.
-  if (messages.length === lastRenderedCount) return;
-  lastRenderedCount = messages.length;
+    if (messages.length === lastRenderedCount) return;
+    lastRenderedCount = messages.length;
 
-  board.querySelectorAll(".bubble").forEach((el) => el.remove());
+    board.querySelectorAll(".bubble").forEach(el => el.remove());
 
-  if (messages.length === 0) {
-    emptyState.style.display = "block";
-    return;
-  }
+    if (messages.length === 0) {
+        emptyState.style.display = "block";
+        return;
+    }
 
-  emptyState.style.display = "none";
+    emptyState.style.display = "none";
 
-  messages.forEach((text, index) => {
-    const bubble = document.createElement("div");
-    bubble.className = "bubble" + (index === messages.length - 1 ? " latest" : "");
-    bubble.textContent = text;
-    board.appendChild(bubble);
-  });
+    messages.forEach((text, index) => {
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
 
-  board.scrollTop = board.scrollHeight;
+        if (index === messages.length - 1) {
+            bubble.classList.add("latest");
+        }
+
+        bubble.textContent = text;
+        board.appendChild(bubble);
+    });
+
+    board.scrollTop = board.scrollHeight;
 }
 
+// ============================
+// Status
+// ============================
 function setStatus(online) {
-  statusDot.classList.toggle("online", online);
-  statusDot.classList.toggle("offline", !online);
-  statusLabel.textContent = online ? "Live" : "Offline";
+    statusDot.classList.toggle("online", online);
+    statusDot.classList.toggle("offline", !online);
+    statusLabel.textContent = online ? "Live" : "Offline";
 }
 
-// ---- API calls ----
+// ============================
+// API
+// ============================
 async function fetchAllMessages() {
-  try {
-    const res = await fetch(`${API_BASE}/read/all`);
-    if (!res.ok) throw new Error("Bad response");
-    const data = await res.json();
-    setStatus(true);
-    renderMessages(data);
-  } catch (err) {
-    setStatus(false);
-  }
+    try {
+        const response = await fetch(`${API_BASE}/read/all`);
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        const messages = await response.json();
+
+        setStatus(true);
+        renderMessages(messages);
+
+    } catch (err) {
+        console.error("Fetch failed:", err);
+        setStatus(false);
+    }
 }
 
 async function sendMessage(text) {
-  sendBtn.disabled = true;
-  try {
-    const res = await fetch(`${API_BASE}/send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
-    if (!res.ok) throw new Error("Send failed");
-    await fetchAllMessages();
-    lastRenderedCount = -1; // force re-render even if count matches by coincidence
-    await fetchAllMessages();
-    setStatus(true);
-  } catch (err) {
-    setStatus(false);
-  } finally {
-    sendBtn.disabled = false;
-  }
+    sendBtn.disabled = true;
+
+    try {
+        const response = await fetch(`${API_BASE}/send`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ text })
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        lastRenderedCount = -1;
+        await fetchAllMessages();
+
+    } catch (err) {
+        console.error("Send failed:", err);
+        setStatus(false);
+    } finally {
+        sendBtn.disabled = false;
+    }
 }
 
-// ---- Events ----
+// ============================
+// Events
+// ============================
 composer.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const text = messageInput.value.trim();
-  if (!text) return;
-  messageInput.value = "";
-  sendMessage(text);
+    e.preventDefault();
+
+    const text = messageInput.value.trim();
+
+    if (!text) return;
+
+    messageInput.value = "";
+
+    sendMessage(text);
 });
 
-// ---- Polling ----
+// ============================
+// Polling
+// ============================
 function startPolling() {
-  fetchAllMessages();
-  pollTimer = setInterval(fetchAllMessages, POLL_INTERVAL_MS);
+    if (pollTimer) {
+        clearInterval(pollTimer);
+    }
+
+    fetchAllMessages();
+    pollTimer = setInterval(fetchAllMessages, POLL_INTERVAL_MS);
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    clearInterval(pollTimer);
-  } else {
-    startPolling();
-  }
+    if (document.hidden) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+    } else {
+        startPolling();
+    }
 });
 
+// ============================
+// Start
+// ============================
 startPolling();
