@@ -1,15 +1,7 @@
-version: '3.8'
+version: "3.8"
 
 services:
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
-    container_name: frontend-app
-    ports:
-      - "5050:80"
     restart: unless-stopped
-
-networks:
-  app-network:
-    driver: bridge
