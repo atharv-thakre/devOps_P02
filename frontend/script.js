@@ -1,6 +1,6 @@
 // ---- Configuration ----
 // Change this if your FastAPI server runs on a different host/port.
-const API_BASE = "http://127.0.0.1:8080";
+const API_BASE = "test.totalchaos.online";
 const POLL_INTERVAL_MS = 3000;
 
 // ---- Element refs ----
